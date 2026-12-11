@@ -22,10 +22,22 @@
 
 ### 2. 必需的系统依赖包（`opkg` / `apk`）
 
-安装 `.ipk` / `.apk` 时包管理器会自动解析以下依赖；精简固件若需手动补装，请执行：
+本项目共声明 **6 个必需依赖**（在线安装 `.ipk` / `.apk` 时包管理器会自动拉齐；离线或精简固件请手动提前安装）：
+
+| 依赖包 | 是否必需 | 用途说明 |
+|---|---|---|
+| `luci-compat` | 必需 | OpenWrt 23.05 / 24.10 / 25.12 的 ucode LuCI 运行 Lua CBI 面板必需 |
+| `luci-base` | 必需 | LuCI Web 后台基础框架（带 LuCI 的固件通常已内置） |
+| `curl` | 必需 | `dsh-env` 下载 Node.js 运行时与 `SHASUMS256.txt` 校验文件 |
+| `openssl-util` | 必需 | 校验 Node.js 安装包的 SHA256 哈希（系统无 `sha256sum` 时兜底） |
+| `tar` | 必需 | 解压 Node.js 运行时及配置备份/恢复（避免精简 BusyBox tar 参数不全） |
+| `libstdcpp6` | 必需 | **关键 C++ 运行库**，ARM64 musl 版 Node.js v24 与 `koffi.node` 均动态链接 `libstdc++.so.6`，缺失会导致无法启动 |
+| `xz` | 可选 | 安装后下载 Node.js 会优先使用体积更小的 `.tar.xz`；未安装时会自动回退到 `.tar.gz` |
+
+手动补齐依赖命令：
 
 ```sh
-# OpenWrt 23.05 / 24.10 / iStoreOS (opkg)
+# OpenWrt 23.05 / 24.10 / iStoreOS / ImmortalWrt (opkg)
 opkg update
 opkg install luci-compat luci-base curl openssl-util tar libstdcpp6
 
@@ -33,13 +45,6 @@ opkg install luci-compat luci-base curl openssl-util tar libstdcpp6
 apk update
 apk add luci-compat luci-base curl openssl-util tar libstdcpp6
 ```
-
-各依赖用途说明：
-- `luci-compat` / `luci-base`：提供 LuCI 兼容层与 Web 面板框架（OpenWrt 23.05+ ucode LuCI 必需）。
-- `curl`：下载 Node.js 运行时与 `SHASUMS256.txt` 校验文件。
-- `openssl-util`：用于校验 Node.js 安装包 SHA256（无 `sha256sum` 时自动兜底）。
-- `tar`：解压 Node.js 运行时与备份恢复（若系统未装 `xz` 或仅带精简 BusyBox tar，插件会自动回退下载 `.tar.gz`）。
-- `libstdcpp6`：**关键运行时依赖**，ARM64 musl 版 Node.js v24 动态链接 `libstdc++.so.6`。
 
 > **1GB 内存设备开启 Swap 示例（4GB 版 R4S 可跳过）：**
 > ```sh
@@ -156,7 +161,15 @@ DeepSeek Harness 要求先选定工作区才会激活会话输入框和模型下
 上游 `dsh web` 出于安全策略会在启动时拒绝 `0.0.0.0`、`::` 等通配监听地址。本插件默认使用「自动绑定 LAN 口 IP」模式自动读取 `lan` 口具体 IP 启动；如需搭配 Nginx / Caddy 反代，可切换为「仅本地回环 `127.0.0.1`」，并在「服务与模型配置」中填写 **对外访问地址 (`--public-url`)** 与 **受信任 Host 列表 (`--trusted-host`)**，避免 `/api` 请求返回 403。
 
 ### 4. 重启服务后原浏览器提示重新登录？
-`dsh web` 每次重启进程都会生成全新的一次性启动 Token，回到 **LuCI → 服务 → DeepSeek Harness** 点击 **「🚀 打开 Web UI」** 即可自动使用新 Token 登录。
+`dsh web` 每次重启进程都会生成全新的一次性启动 Token，回到 **LuCI → 服务 → DeepSeek Harness** 点击 **「打开 Web UI」** 即可自动使用新 Token 登录。
+
+### 5. 日志会损耗 TF 卡寿命吗？
+不会。服务运行日志（`/tmp/deepseek-harness.log`）与安装日志（`/tmp/dsh-setup.log`）均写入 OpenWrt 内存盘（`/tmp` tmpfs），重启自动清空；只有会话记录、已装插件与配置持久化保存在 `/opt/deepseek-harness/data/.dsh/`。
+
+### 6. 刷新网页回到首页 / 为什么自称 `lead` / 如何省 Token？
+- **刷新回到首页**：上游前端将页面与面板状态保存在内存中（URL 保持根路径 `/`），刷新后回到初始页属正常行为，历史会话在左侧边栏点击即可恢复。
+- **自称 `lead`**：DeepSeek Harness 多智能体架构中，主会话 Agent 的默认内部代号为 `lead`（Team Lead）。如需自定义人设可在 `/opt/deepseek-harness/data/.dsh/AGENTS.md` 或工作区编写 `AGENTS.md`。
+- **节省 Token**：日常对话可在左上角切换为 **「极简模式」**、按需降低思考力度，长对话使用 `/compact` 压缩历史（系统提示词与工具前缀会自动命中 DeepSeek KV 缓存）。
 
 ---
 
