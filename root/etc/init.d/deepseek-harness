@@ -81,6 +81,28 @@ _json_escape() {
 	printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
 }
 
+_fix_koffi_musl() {
+	# 仅在 musl 系统上将 @koromix/koffi-linux-*/linux_*/koffi.node 替换为自带的 musl_* 版本，防止 SIGSEGV (139)
+	if ! ls /lib/ld-musl-*.so.1 >/dev/null 2>&1 && [ ! -f /etc/openwrt_release ]; then
+		return 0
+	fi
+	local kdir musl_bin arch_tag glibc_bin
+	for kdir in "$DSH_GLOBAL"/lib/node_modules/@deepseek-ai/dsh/node_modules/@koromix/koffi-linux-* \
+	            "$DSH_GLOBAL"/node_modules/@deepseek-ai/dsh/node_modules/@koromix/koffi-linux-*; do
+		[ -d "$kdir" ] || continue
+		for musl_bin in "$kdir"/musl_*/koffi.node; do
+			[ -f "$musl_bin" ] || continue
+			arch_tag="${musl_bin%/koffi.node}"
+			arch_tag="${arch_tag##*/musl_}"
+			glibc_bin="${kdir}/linux_${arch_tag}/koffi.node"
+			if [ -f "$glibc_bin" ] && ! cmp -s "$musl_bin" "$glibc_bin" 2>/dev/null; then
+				cp -f "$musl_bin" "$glibc_bin" 2>/dev/null && \
+					logger -t deepseek-harness "已自动替换 koffi 为 musl_${arch_tag} 原生二进制"
+			fi
+		done
+	done
+}
+
 start_service() {
 	local enabled bind_mode bind_host port workspace_dir api_key
 	local http_proxy https_proxy no_proxy public_url trusted_hosts
@@ -126,6 +148,9 @@ start_service() {
 		logger -t deepseek-harness "未找到 @deepseek-ai/dsh，请先运行 dsh-env setup"
 		return 1
 	fi
+
+	# 启动前自愈检查 koffi musl 二进制，防止发消息触发 SIGSEGV
+	_fix_koffi_musl
 
 	# 校验端口
 	case "$port" in

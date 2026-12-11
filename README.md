@@ -63,7 +63,7 @@ apk add luci-compat luci-base curl openssl-util tar libstdcpp6
   - 自动检测并修复 iStoreOS / Docker 挂载 `/overlay/upper/opt/docker` 导致的 `/opt` OverlayFS 不可写问题。
 - **ARMv8 musl 零编译部署**：
   - 自动从 `npmmirror`（国内镜像）或 `unofficial-builds.nodejs.org` 下载 Node.js v24 musl 构建，并强制核验 `SHASUMS256.txt`。
-  - 安装 `@deepseek-ai/dsh` 时启用 `--ignore-scripts` 跳过 Windows 专用依赖 `koffi` 的 `cmake` 源码编译，同时保留 `optionalDependencies` 确保 `@deepseek-ai/node-addon-system-linux-arm64`（内置 musl `system.node` 与静态 `landlock-run`）正确就位。
+  - 安装 `@deepseek-ai/dsh` 时启用 `--ignore-scripts` 跳过 Windows 专用依赖 `koffi` 的 `cmake` 源码编译，同时保留 `optionalDependencies` 确保 `@deepseek-ai/node-addon-system-linux-arm64`（内置 musl `system.node` 与静态 `landlock-run`）正确就位；安装后及每次启动前会自动用 `@koromix/koffi-linux-*` 自带的 `musl_*/koffi.node` 替换 `linux_*/koffi.node`（glibc 版），彻底规避 musl 环境下发消息加载 `koffi` 触发 `SIGSEGV (139)` 崩溃重启的问题。
   - 锁定安装纯 JS 版 `pnpm@11.28.5`（规避 `pnpm@12` 在 `--ignore-scripts` 下占位脚本报 `ENOEXEC`），确保 Web UI 内置插件管理器和 `dshmarket` 开箱即用。
 - **完整 LuCI 管理面板（服务 → DeepSeek Harness）**：
   - 实时状态面板（运行状态、监听地址、PID、RSS 内存、运行时间、Node/DSH/插件版本、磁盘剩余空间）
@@ -91,7 +91,7 @@ apk add --allow-untrusted /tmp/luci-app-deepseek-harness-*.apk
 
 ```sh
 opkg update
-opkg install /tmp/luci-app-deepseek-harness_1.0.3-1_all.ipk
+opkg install /tmp/luci-app-deepseek-harness_1.0.4-1_all.ipk
 ```
 
 ### 方式三：`.run` 自解压安装（iStoreOS 推荐）
@@ -99,7 +99,7 @@ opkg install /tmp/luci-app-deepseek-harness_1.0.3-1_all.ipk
 下载 `luci-app-deepseek-harness_*.run` 上传到 `/tmp` 目录后执行：
 
 ```sh
-sh /tmp/luci-app-deepseek-harness_1.0.3.run
+sh /tmp/luci-app-deepseek-harness_1.0.4.run
 ```
 
 ### 方式四：集成到 OpenWrt SDK / 固件源码编译

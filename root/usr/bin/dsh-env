@@ -388,6 +388,26 @@ install_dsh_package() {
 	# 确保静态预编译的 landlock-run 可执行权限
 	find "$DSH_GLOBAL" -maxdepth 12 -type f -name "landlock-run" -exec chmod 755 {} \; 2>/dev/null || true
 
+	# 修复 OpenWrt musl 下 koffi 加载 glibc 二进制导致发消息时 SIGSEGV (139):
+	# @koromix/koffi-linux-* 同时自带 linux_*/koffi.node (glibc) 与 musl_*/koffi.node (musl)，
+	# koffi 加载器会先尝试 dlopen linux_* 导致 musl 直接段错误；用同包内的 musl_* 覆盖即可原生工作。
+	if [ "$(detect_libc)" = "musl" ]; then
+		for _kdir in "$DSH_GLOBAL"/lib/node_modules/@deepseek-ai/dsh/node_modules/@koromix/koffi-linux-* \
+		             "$DSH_GLOBAL"/node_modules/@deepseek-ai/dsh/node_modules/@koromix/koffi-linux-*; do
+			[ -d "$_kdir" ] || continue
+			for _musl_bin in "$_kdir"/musl_*/koffi.node; do
+				[ -f "$_musl_bin" ] || continue
+				_arch_tag="${_musl_bin%/koffi.node}"
+				_arch_tag="${_arch_tag##*/musl_}"
+				_glibc_bin="${_kdir}/linux_${_arch_tag}/koffi.node"
+				if [ -f "$_glibc_bin" ]; then
+					cp -f "$_musl_bin" "$_glibc_bin" 2>/dev/null && \
+						log_info "已修复 koffi musl 原生二进制 (musl_${_arch_tag} -> linux_${_arch_tag})"
+				fi
+			done
+		done
+	fi
+
 	# 顺带安装与上游一致的纯 JS 版 pnpm@11.28.5 (pnpm 12+ 依赖 postinstall 替换占位二进制，在 --ignore-scripts 下会报 ENOEXEC)
 	local pnpm_mjs="${DSH_GLOBAL}/lib/node_modules/pnpm/bin/pnpm.mjs"
 	if [ ! -f "$pnpm_mjs" ]; then
