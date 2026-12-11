@@ -52,7 +52,10 @@ function M.create_backup(p, include_sessions)
 
 	local cmd
 	if include_sessions then
-		cmd = "tar -czf " .. paths.shellquote(dest) .. " -C " .. paths.shellquote(p.dsh_data) .. " .dsh 2>&1"
+		-- 完整备份：包含配置、凭据、插件配置与会话记录，排除可重建缓存
+		cmd = "tar -czf " .. paths.shellquote(dest)
+			.. " --exclude='.dsh/cache'"
+			.. " -C " .. paths.shellquote(p.dsh_data) .. " .dsh 2>&1"
 	else
 		-- 仅配置与凭据：排除缓存、大体积会话日志和 node_modules
 		cmd = "tar -czf " .. paths.shellquote(dest)

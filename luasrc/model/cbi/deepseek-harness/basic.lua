@@ -116,7 +116,7 @@ act.cfgvalue = function(self, section)
 	h[#h+1] = '<button class="btn cbi-button cbi-button-action" type="button" onclick="dshCreateBackup(1)">新建完整备份（含会话）</button>'
 	h[#h+1] = '</div>'
 	h[#h+1] = '<div style="margin-bottom:12px;padding:10px;background:#f9fafb;border:1px dashed #d1d5db;border-radius:6px;">'
-	h[#h+1] = '<label style="font-size:12px;font-weight:600;display:block;margin-bottom:6px;">上传本地备份文件 (.tar.gz，最大 50MB)</label>'
+	h[#h+1] = '<label style="font-size:12px;font-weight:600;display:block;margin-bottom:6px;">上传本地备份文件 (.tar.gz，最大 200MB)</label>'
 	h[#h+1] = '<div style="display:flex;gap:8px;align-items:center;">'
 	h[#h+1] = '<input type="file" id="dsh-bk-file" accept=".tar.gz,.tgz" style="font-size:12px;flex:1;">'
 	h[#h+1] = '<button class="btn cbi-button" type="button" onclick="dshUploadBackup()">上传</button>'
@@ -127,13 +127,7 @@ act.cfgvalue = function(self, section)
 	h[#h+1] = '<button class="btn cbi-button" type="button" onclick="dshCloseBackupModal()">关闭</button>'
 	h[#h+1] = '</div></div></div>'
 
-	-- 隐藏下载表单 (POST + CSRF)
-	h[#h+1] = '<form id="dsh-bk-dl-form" method="post" action="' .. bk_dl_url .. '" style="display:none;">'
-	h[#h+1] = '<input type="hidden" name="token" value="' .. esc(csrf_token) .. '">'
-	h[#h+1] = '<input type="hidden" name="name" id="dsh-bk-dl-name" value="">'
-	h[#h+1] = '</form>'
-
-	-- JavaScript
+	-- JavaScript (动态在 document.body 创建下载表单，避免嵌套在 LuCI CBI <form> 内被浏览器丢弃)
 	h[#h+1] = '<script type="text/javascript">//<![CDATA[\n'
 	h[#h+1] = 'var dshCsrf=' .. string.format('%q', csrf_token) .. ';'
 	h[#h+1] = 'var dshUrls={'
@@ -147,6 +141,7 @@ act.cfgvalue = function(self, section)
 	h[#h+1] = 'bkCreate:' .. string.format('%q', bk_create_url) .. ','
 	h[#h+1] = 'bkRestore:' .. string.format('%q', bk_rest_url) .. ','
 	h[#h+1] = 'bkDelete:' .. string.format('%q', bk_del_url) .. ','
+	h[#h+1] = 'bkDownload:' .. string.format('%q', bk_dl_url) .. ','
 	h[#h+1] = 'bkUpload:' .. string.format('%q', bk_up_url)
 	h[#h+1] = '};'
 
@@ -387,8 +382,25 @@ function dshCreateBackup(includeSessions) {
 }
 
 function dshDownloadBackup(name) {
-	document.getElementById('dsh-bk-dl-name').value = name;
-	document.getElementById('dsh-bk-dl-form').submit();
+	var form = document.createElement('form');
+	form.method = 'POST';
+	form.action = dshUrls.bkDownload;
+	form.style.display = 'none';
+	var t = document.createElement('input');
+	t.type = 'hidden';
+	t.name = 'token';
+	t.value = dshCsrf;
+	var n = document.createElement('input');
+	n.type = 'hidden';
+	n.name = 'name';
+	n.value = name;
+	form.appendChild(t);
+	form.appendChild(n);
+	document.body.appendChild(form);
+	form.submit();
+	setTimeout(function() {
+		if (form.parentNode) form.parentNode.removeChild(form);
+	}, 1500);
 }
 
 function dshRestoreBackup(name) {

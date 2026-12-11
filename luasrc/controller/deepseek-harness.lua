@@ -472,17 +472,31 @@ function action_backup_download()
 		http.write("Backup not found")
 		return
 	end
-	http.header("Content-Disposition", 'attachment; filename="' .. name .. '"')
-	http.prepare_content("application/gzip")
+	local st = fs.stat(path)
 	local f = io.open(path, "rb")
-	if f then
-		while true do
-			local chunk = f:read(65536)
-			if not chunk then break end
+	if not f then
+		http.status(404, "Not Found")
+		http.write("Backup not found")
+		return
+	end
+	http.header("Content-Disposition", 'attachment; filename="' .. name .. '"')
+	http.header("Cache-Control", "no-store")
+	if st and st.size then
+		http.header("Content-Length", tostring(st.size))
+	end
+	http.prepare_content("application/gzip")
+	-- OpenWrt 23.05+ (ucode LuCI) 下 luci.http.write() 会整包缓冲在内存，优先流式写出避免大备份 OOM/超时
+	local use_ucode_stream = (_G.L and _G.L.http and _G.L.http.write ~= nil)
+	while true do
+		local chunk = f:read(65536)
+		if not chunk then break end
+		if use_ucode_stream then
+			_G.L.http:write(chunk)
+		else
 			http.write(chunk)
 		end
-		f:close()
 	end
+	f:close()
 end
 
 function action_backup_upload()
@@ -499,7 +513,7 @@ function action_backup_upload()
 	local tmp_file = "/tmp/dsh-upload-" .. tostring(os.time()) .. ".tar.gz"
 	local fp = nil
 	local total = 0
-	local max_size = 50 * 1024 * 1024 -- 50MB
+	local max_size = 200 * 1024 * 1024 -- 200MB
 
 	http.setfilehandler(function(meta, chunk, eof)
 		if not fp and meta and meta.name == "backup_file" then
@@ -538,7 +552,7 @@ function action_backup_upload()
 	end
 	if total > max_size then
 		fs.unlink(tmp_file)
-		http.write_json({ status = "error", message = "备份文件超过 50MB 限制" })
+		http.write_json({ status = "error", message = "备份文件超过 200MB 限制" })
 		return
 	end
 
