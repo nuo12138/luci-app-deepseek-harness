@@ -1,0 +1,17 @@
+{
+	"luci-app-deepseek-harness": {
+		"description": "Grant access to the DeepSeek Harness LuCI application",
+		"read": {
+			"uci": [ "deepseek-harness" ],
+			"ubus": {
+				"service": [ "list" ]
+			}
+		},
+		"write": {
+			"uci": [ "deepseek-harness" ],
+			"ubus": {
+				"service": [ "list", "set", "delete" ]
+			}
+		}
+	}
+}

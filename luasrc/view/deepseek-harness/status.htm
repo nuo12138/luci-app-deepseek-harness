@@ -1,0 +1,210 @@
+<%#
+ luci-app-deepseek-harness — 运行状态面板
+-%>
+
+<style type="text/css">
+#dsh-status-panel {
+	margin: 0 0 18px 0;
+	padding: 0;
+	border: 1px solid rgba(127,127,127,0.35);
+	border-radius: 8px;
+	background: transparent;
+	color: inherit;
+	overflow: hidden;
+	box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+}
+#dsh-status-panel .panel-title {
+	background: linear-gradient(135deg, #2563eb, #1d4ed8);
+	color: #fff;
+	padding: 10px 16px;
+	font-size: 14px;
+	font-weight: 600;
+	letter-spacing: 0.4px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+#dsh-status-panel table {
+	width: 100%;
+	border-collapse: collapse;
+	background: transparent !important;
+}
+#dsh-status-panel tr,
+#dsh-status-panel td {
+	background: transparent !important;
+}
+#dsh-status-panel tr:nth-child(even) {
+	background: rgba(127,127,127,0.07) !important;
+}
+#dsh-status-panel td {
+	padding: 8px 16px;
+	border-bottom: 1px solid rgba(127,127,127,0.18);
+	font-size: 13px;
+	vertical-align: middle;
+	color: inherit;
+}
+#dsh-status-panel tr:last-child td {
+	border-bottom: none;
+}
+#dsh-status-panel td:first-child {
+	width: 130px;
+	opacity: 0.75;
+	font-weight: 500;
+	white-space: nowrap;
+}
+#dsh-status-panel .dsh-code {
+	padding: 2px 8px;
+	border: 1px solid rgba(127,127,127,0.28);
+	border-radius: 4px;
+	background: rgba(127,127,127,0.12);
+	color: inherit;
+	font-size: 12px;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+.dsh-badge {
+	display: inline-block;
+	padding: 2px 12px;
+	border-radius: 12px;
+	font-size: 12px;
+	font-weight: 600;
+}
+.dsh-badge-running  { background: #dcfce7; color: #166534; }
+.dsh-badge-starting { background: #fef9c3; color: #854d0e; }
+.dsh-badge-stopped  { background: #fee2e2; color: #991b1b; }
+.dsh-badge-disabled { background: #e5e7eb; color: #4b5563; }
+.dsh-badge-unknown  { background: #fef9c3; color: #854d0e; }
+.dsh-dot {
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	margin-right: 6px;
+	vertical-align: middle;
+}
+.dsh-dot-green { background: #16a34a; }
+.dsh-dot-amber { background: #d97706; }
+.dsh-dot-red   { background: #dc2626; }
+.dsh-dot-gray  { background: #9ca3af; }
+</style>
+
+<div id="dsh-status-panel">
+	<div class="panel-title">
+		<span>🐋 DeepSeek Harness 服务状态</span>
+		<span id="dsh-st-arch" style="font-size:12px;font-weight:400;opacity:0.9;"></span>
+	</div>
+	<div class="panel-body">
+		<table>
+			<tr><td>运行状态</td><td id="dsh-st-status"><span class="dsh-badge dsh-badge-unknown">加载中...</span></td></tr>
+			<tr><td>Web 服务</td><td id="dsh-st-listen">-</td></tr>
+			<tr><td>进程 PID</td><td id="dsh-st-pid">-</td></tr>
+			<tr><td>内存占用</td><td id="dsh-st-mem">-</td></tr>
+			<tr><td>运行时间</td><td id="dsh-st-uptime">-</td></tr>
+			<tr><td>模型凭据</td><td id="dsh-st-apikey">-</td></tr>
+			<tr><td>Node.js</td><td id="dsh-st-node">-</td></tr>
+			<tr><td>DSH 版本</td><td id="dsh-st-ver">-</td></tr>
+			<tr><td>插件版本</td><td id="dsh-st-plugin">-</td></tr>
+			<tr><td>安装路径</td><td id="dsh-st-path">-</td></tr>
+			<tr><td>默认工作区</td><td id="dsh-st-ws">-</td></tr>
+			<tr><td>剩余空间</td><td id="dsh-st-disk">-</td></tr>
+		</table>
+	</div>
+</div>
+
+<script type="text/javascript">
+//<![CDATA[
+(function() {
+	var statusUrl = '<%=luci.dispatcher.build_url("admin", "services", "deepseek-harness", "status_api")%>';
+
+	function setCodeCell(id, text) {
+		var el = document.getElementById(id);
+		if (!el) return;
+		el.textContent = '';
+		if (text) {
+			var code = document.createElement('code');
+			code.className = 'dsh-code';
+			code.textContent = text;
+			el.appendChild(code);
+		} else {
+			el.textContent = '-';
+		}
+	}
+
+	window.dshRefreshStatus = function() {
+		(new XHR()).get(statusUrl, null, function(x) {
+			try {
+				var d = JSON.parse(x.responseText);
+
+				var archEl = document.getElementById('dsh-st-arch');
+				if (archEl && d.arch) {
+					archEl.textContent = '架构: ' + d.arch + ' | 用户: ' + (d.run_user || 'dsh');
+				}
+
+				var stEl = document.getElementById('dsh-st-status');
+				if (!d.dsh_installed) {
+					stEl.innerHTML = '<span class="dsh-badge dsh-badge-disabled">未安装运行环境</span>';
+				} else if (d.running) {
+					stEl.innerHTML = '<span class="dsh-badge dsh-badge-running">运行中</span>';
+				} else if (d.starting) {
+					stEl.innerHTML = '<span class="dsh-badge dsh-badge-starting">⏳ 正在初始化...</span>';
+				} else if (d.enabled !== '1') {
+					stEl.innerHTML = '<span class="dsh-badge dsh-badge-disabled">已禁用</span>';
+				} else {
+					stEl.innerHTML = '<span class="dsh-badge dsh-badge-stopped">已停止</span>';
+				}
+
+				var listenEl = document.getElementById('dsh-st-listen');
+				var proto = d.tls ? 'https' : 'http';
+				if (d.running) {
+					var addr = (d.bind_host || 'LAN') + ':' + d.port;
+					listenEl.innerHTML = '<span class="dsh-dot dsh-dot-green"></span>监听中 (' + proto + '://' + addr + ')' +
+						(d.public_url ? ' &nbsp;→&nbsp; 反代入口: ' + d.public_url.replace(/[<>&"]/g, '') : '');
+				} else if (d.starting) {
+					listenEl.innerHTML = '<span class="dsh-dot dsh-dot-amber"></span>正在加载插件树与前端资源，通常需 10~30 秒...';
+				} else {
+					listenEl.innerHTML = '<span class="dsh-dot dsh-dot-red"></span>未监听 (端口 ' + (d.port || 3080) + ')';
+				}
+
+				document.getElementById('dsh-st-pid').textContent = d.pid || '-';
+				document.getElementById('dsh-st-mem').textContent = (d.memory_kb > 0) ? ((d.memory_kb / 1024).toFixed(1) + ' MB') : '-';
+				document.getElementById('dsh-st-uptime').textContent = d.uptime || '-';
+
+				var keyEl = document.getElementById('dsh-st-apikey');
+				if (d.has_api_key) {
+					keyEl.innerHTML = '<span class="dsh-dot dsh-dot-green"></span>已配置 (UCI 或 Web UI 凭据库)';
+				} else {
+					keyEl.innerHTML = '<span class="dsh-dot dsh-dot-amber"></span>未检测到 Key (可在「服务与模型配置」或 Web UI 设置中填写)';
+				}
+
+				document.getElementById('dsh-st-node').textContent = d.node_version || '未安装';
+				document.getElementById('dsh-st-ver').textContent = d.dsh_version ? ('v' + d.dsh_version) : '未安装';
+				document.getElementById('dsh-st-plugin').textContent = d.plugin_version ? ('v' + d.plugin_version) : '-';
+				setCodeCell('dsh-st-path', d.install_path);
+				setCodeCell('dsh-st-ws', d.workspace);
+
+				var diskEl = document.getElementById('dsh-st-disk');
+				if (d.disk_free) {
+					var warn = (d.disk_free_mb > 0 && d.disk_free_mb < 1024) ? ' (空间偏低)' : '';
+					diskEl.textContent = d.disk_free + ' 可用' + warn;
+				} else {
+					diskEl.textContent = '-';
+				}
+
+				if (window.dshOnStatusUpdate) {
+					window.dshOnStatusUpdate(d);
+				}
+			} catch (e) {
+				document.getElementById('dsh-st-status').innerHTML = '<span class="dsh-badge dsh-badge-unknown">查询失败</span>';
+			}
+		});
+	};
+
+	window.dshRefreshStatus();
+	setInterval(function() {
+		if (!document.hidden) window.dshRefreshStatus();
+	}, 5000);
+	document.addEventListener('visibilitychange', function() {
+		if (!document.hidden) window.dshRefreshStatus();
+	});
+})();
+//]]>
+</script>

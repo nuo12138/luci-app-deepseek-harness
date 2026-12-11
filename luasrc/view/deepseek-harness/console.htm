@@ -1,0 +1,149 @@
+<%+header%>
+<%
+local csrf_token = (luci.dispatcher.context and luci.dispatcher.context.authtoken) or ""
+local launch_url_api = luci.dispatcher.build_url("admin", "services", "deepseek-harness", "launch_url")
+local status_api = luci.dispatcher.build_url("admin", "services", "deepseek-harness", "status_api")
+%>
+
+<style type="text/css">
+.dsh-card {
+	border: 1px solid rgba(127,127,127,0.32);
+	border-radius: 8px;
+	padding: 18px 20px;
+	margin-bottom: 16px;
+	background: transparent;
+}
+.dsh-card h3 {
+	margin: 0 0 12px 0;
+	font-size: 15px;
+}
+.dsh-url-box {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	flex-wrap: wrap;
+	margin: 12px 0;
+}
+.dsh-url-input {
+	flex: 1;
+	min-width: 260px;
+	padding: 8px 12px;
+	border: 1px solid rgba(127,127,127,0.35);
+	border-radius: 6px;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 13px;
+	background: rgba(127,127,127,0.08);
+	color: inherit;
+}
+.dsh-steps {
+	margin: 8px 0 0 0;
+	padding-left: 20px;
+	line-height: 1.8;
+	font-size: 13px;
+}
+</style>
+
+<h2>DeepSeek Harness Web 控制台</h2>
+
+<div class="dsh-card">
+	<h3>🚀 控制台入口（含进程一次性登录 Token）</h3>
+	<div id="dsh-console-state" style="font-size:13px;margin-bottom:10px;">⏳ 正在获取服务状态...</div>
+
+	<div class="dsh-url-box">
+		<input type="text" id="dsh-launch-url" class="dsh-url-input" readonly value="" placeholder="启动服务后自动捕获带 Token 的登录链接">
+		<button class="btn cbi-button cbi-button-apply" type="button" id="btn-open-url" onclick="dshConsoleOpen()" disabled>在新窗口打开 Web UI</button>
+		<button class="btn cbi-button cbi-button-action" type="button" id="btn-copy-url" onclick="dshConsoleCopy()" disabled>复制链接</button>
+		<button class="btn cbi-button" type="button" onclick="dshConsoleFetch()">🔄 刷新链接</button>
+	</div>
+	<div id="dsh-console-tip" style="font-size:12px;opacity:0.8;"></div>
+</div>
+
+<div class="dsh-card">
+	<h3>📖 首次使用指引</h3>
+	<ol class="dsh-steps">
+		<li>点击上方<strong>「在新窗口打开 Web UI」</strong>，浏览器会自动交换一次性 Token 并写入已签名的登录 Cookie。</li>
+		<li>进入 Web UI 的 <strong>Settings → Models</strong>，填写你的 DeepSeek API Key（或添加第三方 / 自定义 OpenAI 兼容模型接口）并保存，无需重启服务。</li>
+		<li>点击 <strong>Choose workspace</strong>，选择默认工作区（如 <code>/opt/deepseek-harness/workspace</code>）即可开始对话与 Agent 任务。</li>
+		<li>如需通过域名或反向代理访问，请在<strong>「服务与模型配置」</strong>中填写 <code>对外访问地址</code> 与 <code>受信任 Host 列表</code>，避免 <code>/api</code> 请求返回 403。</li>
+	</ol>
+</div>
+
+<script type="text/javascript">
+//<![CDATA[
+(function() {
+	var csrf = <%=string.format("%q", csrf_token)%>;
+	var launchApi = '<%=launch_url_api%>';
+	var statusApi = '<%=status_api%>';
+	var currentUrl = '';
+
+	window.dshConsoleFetch = function() {
+		var stEl = document.getElementById('dsh-console-state');
+		var inp = document.getElementById('dsh-launch-url');
+		var tip = document.getElementById('dsh-console-tip');
+		var btnOpen = document.getElementById('btn-open-url');
+		var btnCopy = document.getElementById('btn-copy-url');
+
+		(new XHR()).get(statusApi, null, function(sx) {
+			try {
+				var st = JSON.parse(sx.responseText);
+				if (st.running) {
+					stEl.innerHTML = '✅ 服务运行中，监听地址：<code>' + (st.tls ? 'https' : 'http') + '://' + (st.bind_host || 'LAN') + ':' + st.port + '</code>';
+				} else if (st.starting) {
+					stEl.textContent = '⏳ 服务正在启动初始化中，请稍候 10~30 秒再点击刷新链接...';
+				} else {
+					stEl.textContent = '⏹️ 服务未运行，请先到「概览与控制」安装并启动服务。';
+				}
+			} catch (e) {}
+		});
+
+		(new XHR()).post(launchApi, { token: csrf }, function(x) {
+			try {
+				var r = JSON.parse(x.responseText);
+				if (r.status === 'ok' && r.url) {
+					currentUrl = r.url;
+					inp.value = r.url;
+					btnOpen.disabled = false;
+					btnCopy.disabled = false;
+					tip.textContent = '提示：每次重启服务都会生成全新的登录 Token。此链接包含登录凭据，请仅在可信局域网或 HTTPS 环境下使用。';
+				} else {
+					currentUrl = '';
+					inp.value = '';
+					btnOpen.disabled = true;
+					btnCopy.disabled = true;
+					tip.textContent = r.message || '暂未捕获到登录链接。';
+				}
+			} catch (e) {
+				tip.textContent = '获取登录链接失败。';
+			}
+		});
+	};
+
+	window.dshConsoleOpen = function() {
+		if (currentUrl) window.open(currentUrl, '_blank', 'noopener');
+	};
+
+	window.dshConsoleCopy = function() {
+		var inp = document.getElementById('dsh-launch-url');
+		var tip = document.getElementById('dsh-console-tip');
+		if (!currentUrl) return;
+		if (navigator.clipboard && navigator.clipboard.writeText) {
+			navigator.clipboard.writeText(currentUrl).then(function() {
+				tip.textContent = '✅ 已复制登录链接到剪贴板。';
+			}, function() {
+				inp.select();
+				document.execCommand('copy');
+				tip.textContent = '✅ 已复制登录链接。';
+			});
+		} else {
+			inp.select();
+			document.execCommand('copy');
+			tip.textContent = '✅ 已复制登录链接。';
+		}
+	};
+
+	window.dshConsoleFetch();
+})();
+//]]>
+</script>
+
+<%+footer%>

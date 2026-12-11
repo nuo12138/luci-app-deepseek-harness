@@ -1,0 +1,49 @@
+#!/bin/sh
+# luci-app-deepseek-harness 首次安装/升级初始化脚本
+
+[ -r /usr/libexec/dsh-paths.sh ] && . /usr/libexec/dsh-paths.sh
+
+DSH_CONFIGURED_PATH="$(uci -q get deepseek-harness.main.install_path 2>/dev/null || echo '/opt')"
+if command -v dsh_load_paths >/dev/null 2>&1 && dsh_load_paths "$DSH_CONFIGURED_PATH"; then
+	:
+else
+	DSH_INSTALL_PATH="/opt"
+	DSH_ROOT="/opt/deepseek-harness"
+	DSH_NODE_BASE="${DSH_ROOT}/node"
+	DSH_GLOBAL="${DSH_ROOT}/global"
+	DSH_DATA="${DSH_ROOT}/data"
+	DSH_HOME_DIR="${DSH_DATA}/.dsh"
+	DSH_AGENTS_DIR="${DSH_DATA}/.agents"
+	DSH_DEFAULT_WORKSPACE="${DSH_ROOT}/workspace"
+fi
+
+# 创建 dsh 系统用户 (OpenWrt 兼容方式)
+if ! id dsh >/dev/null 2>&1; then
+	DSH_UID=1050
+	while grep -q "^[^:]*:x:${DSH_UID}:" /etc/passwd 2>/dev/null; do
+		DSH_UID=$((DSH_UID + 1))
+	done
+	DSH_GID=$DSH_UID
+	while grep -q "^[^:]*:x:${DSH_GID}:" /etc/group 2>/dev/null; do
+		DSH_GID=$((DSH_GID + 1))
+	done
+	grep -q '^dsh:' /etc/passwd 2>/dev/null || \
+		echo "dsh:x:${DSH_UID}:${DSH_GID}:DeepSeek Harness:${DSH_DATA}:/bin/sh" >> /etc/passwd
+	grep -q '^dsh:' /etc/shadow 2>/dev/null || \
+		echo 'dsh:x:0:0:99999:7:::' >> /etc/shadow
+	grep -q '^dsh:' /etc/group 2>/dev/null || \
+		echo "dsh:x:${DSH_GID}:" >> /etc/group
+fi
+
+# OverlayFS /opt 修复
+command -v dsh_fix_opt_overlay >/dev/null 2>&1 && dsh_fix_opt_overlay 2>/dev/null || true
+
+# 预创建目录结构
+mkdir -p "${DSH_NODE_BASE}" "${DSH_GLOBAL}" "${DSH_HOME_DIR}" "${DSH_AGENTS_DIR}" \
+	"${DSH_DATA}/.npm" "${DSH_DATA}/.tmp" "${DSH_DEFAULT_WORKSPACE}" 2>/dev/null || true
+chown -R dsh:dsh "${DSH_DATA}" "${DSH_DEFAULT_WORKSPACE}" 2>/dev/null || true
+
+# 清理 LuCI 缓存
+rm -f /tmp/luci-indexcache /tmp/luci-modulecache/* /tmp/luci-indexcache.*.json 2>/dev/null || true
+
+exit 0

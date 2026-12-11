@@ -1,0 +1,6 @@
+# 自动构建产物可通过 GitHub Releases 分发，如希望直接随仓库保留可注释下一行
+*.bak
+*.tmp
+__pycache__/
+.DS_Store
+Thumbs.db

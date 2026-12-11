@@ -1,0 +1,251 @@
+#!/bin/sh /etc/rc.common
+# luci-app-deepseek-harness — procd init 服务脚本
+
+USE_PROCD=1
+START=99
+STOP=10
+
+EXTRA_COMMANDS="setup status_service launch_url"
+EXTRA_HELP="	setup           下载 Node.js (musl) 并安装 DeepSeek Harness 到 /opt
+	status_service  查看服务运行状态
+	launch_url      输出最近一次启动的 Web UI 登录链接"
+
+[ -r /usr/libexec/dsh-paths.sh ] && . /usr/libexec/dsh-paths.sh
+[ -r /usr/libexec/dsh-node.sh ] && . /usr/libexec/dsh-node.sh
+
+DSH_NODE_MIN_VERSION="24.9.0"
+RUN_DIR="/var/run/deepseek-harness"
+ENV_FILE="${RUN_DIR}/runtime.env"
+META_FILE="${RUN_DIR}/runtime.json"
+LOG_FILE="/tmp/deepseek-harness.log"
+
+_load_configured_paths() {
+	local configured_path
+	configured_path="$(uci -q get deepseek-harness.main.install_path 2>/dev/null || echo '/opt')"
+	if ! dsh_load_paths "$configured_path"; then
+		logger -t deepseek-harness "安装路径无效 ($configured_path)，回退到 /opt"
+		dsh_load_paths "/opt"
+	fi
+	dsh_fix_opt_overlay 2>/dev/null || true
+}
+
+_ensure_service_user() {
+	local u="${1:-dsh}"
+	[ "$u" = "root" ] && return 0
+	if id "$u" >/dev/null 2>&1; then
+		return 0
+	fi
+	local uid=1050 gid
+	while grep -q "^[^:]*:x:${uid}:" /etc/passwd 2>/dev/null; do
+		uid=$((uid + 1))
+	done
+	gid="$uid"
+	while grep -q "^[^:]*:x:${gid}:" /etc/group 2>/dev/null; do
+		gid=$((gid + 1))
+	done
+	echo "${u}:x:${uid}:${gid}:DeepSeek Harness:${DSH_DATA}:/bin/sh" >> /etc/passwd
+	echo "${u}:x:0:0:99999:7:::" >> /etc/shadow
+	echo "${u}:x:${gid}:" >> /etc/group
+}
+
+_resolve_bind_host() {
+	local mode="$1" custom="$2" host=""
+	case "$mode" in
+		loopback)
+			host="127.0.0.1"
+			;;
+		custom)
+			if dsh_is_wildcard_host "$custom"; then
+				logger -t deepseek-harness "自定义监听地址 '$custom' 为通配地址，dsh web 禁止绑定 0.0.0.0/::，自动回退到 LAN IP"
+				host="$(dsh_resolve_lan_ip)"
+			else
+				host="$custom"
+			fi
+			;;
+		lan|*)
+			host="$(dsh_resolve_lan_ip)"
+			;;
+	esac
+	if dsh_is_wildcard_host "$host"; then
+		host="127.0.0.1"
+	fi
+	printf '%s\n' "$host"
+}
+
+_write_env_line() {
+	local key="$1" val="$2"
+	printf "export %s=%s\n" "$key" "$(dsh_quote "$val")" >> "$ENV_FILE"
+}
+
+_json_escape() {
+	printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+start_service() {
+	local enabled bind_mode bind_host port workspace_dir api_key
+	local http_proxy https_proxy no_proxy public_url trusted_hosts
+	local tls_cert tls_key max_old_space_mb telemetry_disabled run_user
+	local resolved_host dsh_entry node_opts
+
+	config_load 'deepseek-harness'
+	config_get enabled main enabled "0"
+	config_get bind_mode main bind_mode "lan"
+	config_get bind_host main bind_host ""
+	config_get port main port "3080"
+	config_get workspace_dir main workspace_dir ""
+	config_get api_key main api_key ""
+	config_get http_proxy main http_proxy ""
+	config_get https_proxy main https_proxy ""
+	config_get no_proxy main no_proxy "localhost,127.0.0.1,::1"
+	config_get public_url main public_url ""
+	config_get trusted_hosts main trusted_hosts ""
+	config_get tls_cert main tls_cert ""
+	config_get tls_key main tls_key ""
+	config_get max_old_space_mb main max_old_space_mb "768"
+	config_get telemetry_disabled main telemetry_disabled "1"
+	config_get run_user main run_user "dsh"
+
+	[ "$enabled" = "1" ] || {
+		logger -t deepseek-harness "服务未启用 (enabled != 1)，跳过启动"
+		return 0
+	}
+
+	_load_configured_paths
+
+	if [ ! -x "$DSH_NODE_BIN" ]; then
+		logger -t deepseek-harness "未找到 Node.js ($DSH_NODE_BIN)，请先运行 dsh-env setup"
+		return 1
+	fi
+	if ! dsh_assert_node_min_version "$DSH_NODE_BIN" "$DSH_NODE_MIN_VERSION" >/dev/null 2>&1; then
+		logger -t deepseek-harness "Node.js 版本低于要求 >= v${DSH_NODE_MIN_VERSION}，请运行 dsh-env node"
+		return 1
+	fi
+
+	dsh_entry="$(dsh_find_entry "$DSH_GLOBAL" 2>/dev/null || true)"
+	if [ -z "$dsh_entry" ] || [ ! -f "$dsh_entry" ]; then
+		logger -t deepseek-harness "未找到 @deepseek-ai/dsh，请先运行 dsh-env setup"
+		return 1
+	fi
+
+	# 校验端口
+	case "$port" in
+		''|*[!0-9]*) port="3080" ;;
+	esac
+	if [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
+		port="3080"
+	fi
+
+	# 校验用户
+	case "$run_user" in
+		root|dsh) ;;
+		*) run_user="dsh" ;;
+	esac
+	_ensure_service_user "$run_user"
+
+	[ -n "$workspace_dir" ] || workspace_dir="$DSH_DEFAULT_WORKSPACE"
+	resolved_host="$(_resolve_bind_host "$bind_mode" "$bind_host")"
+
+	# 准备运行目录、数据目录与日志权限
+	mkdir -p "$RUN_DIR" "$DSH_DATA" "$DSH_HOME_DIR" "$DSH_AGENTS_DIR" \
+		"${DSH_DATA}/.npm" "${DSH_DATA}/.tmp" "$workspace_dir" 2>/dev/null || true
+	touch "$LOG_FILE" 2>/dev/null || true
+
+	if [ "$run_user" != "root" ]; then
+		chown -R "${run_user}:${run_user}" "$DSH_DATA" "$workspace_dir" "$RUN_DIR" 2>/dev/null || true
+		chown "${run_user}:${run_user}" "$LOG_FILE" 2>/dev/null || true
+	fi
+
+	# 构造受控运行时环境文件 (0600，保护 API Key)
+	: > "$ENV_FILE"
+	chmod 600 "$ENV_FILE"
+	_write_env_line "HOME" "$DSH_DATA"
+	_write_env_line "DSH_HOME" "$DSH_HOME_DIR"
+	_write_env_line "DSH_AGENTS_HOME" "$DSH_AGENTS_DIR"
+	_write_env_line "DSH_DATA" "$DSH_DATA"
+	_write_env_line "DSH_NODE_BIN" "$DSH_NODE_BIN"
+	_write_env_line "DSH_ENTRY" "$dsh_entry"
+	_write_env_line "DSH_BIND_HOST" "$resolved_host"
+	_write_env_line "DSH_PORT" "$port"
+	_write_env_line "DSH_WORKSPACE" "$workspace_dir"
+	_write_env_line "NODE_ICU_DATA" "${DSH_NODE_BASE}/share/icu"
+	_write_env_line "NPM_CONFIG_CACHE" "${DSH_DATA}/.npm"
+	_write_env_line "TMPDIR" "${DSH_DATA}/.tmp"
+	_write_env_line "PATH" "${DSH_NODE_BASE}/bin:${DSH_GLOBAL}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+	_write_env_line "LANG" "C.UTF-8"
+
+	case "$max_old_space_mb" in
+		''|*[!0-9]*) max_old_space_mb="768" ;;
+	esac
+	if [ "$max_old_space_mb" -gt 0 ] 2>/dev/null; then
+		node_opts="--max-old-space-size=${max_old_space_mb}"
+		_write_env_line "NODE_OPTIONS" "$node_opts"
+	fi
+
+	if [ "$telemetry_disabled" = "1" ]; then
+		_write_env_line "DSH_TELEMETRY_MODE" "DISABLED"
+		_write_env_line "DSH_TELEMETRY_DISABLED" "1"
+	fi
+
+	[ -n "$api_key" ] && _write_env_line "DEEPSEEK_API_KEY" "$api_key"
+	[ -n "$http_proxy" ] && { _write_env_line "HTTP_PROXY" "$http_proxy"; _write_env_line "http_proxy" "$http_proxy"; }
+	[ -n "$https_proxy" ] && { _write_env_line "HTTPS_PROXY" "$https_proxy"; _write_env_line "https_proxy" "$https_proxy"; }
+	[ -n "$no_proxy" ] && { _write_env_line "NO_PROXY" "$no_proxy"; _write_env_line "no_proxy" "$no_proxy"; }
+	[ -n "$public_url" ] && _write_env_line "DSH_PUBLIC_URL" "$public_url"
+	[ -n "$trusted_hosts" ] && _write_env_line "DSH_TRUSTED_HOSTS" "$trusted_hosts"
+	if [ -n "$tls_cert" ] && [ -n "$tls_key" ] && [ -r "$tls_cert" ] && [ -r "$tls_key" ]; then
+		_write_env_line "DSH_TLS_CERT" "$tls_cert"
+		_write_env_line "DSH_TLS_KEY" "$tls_key"
+	fi
+
+	if [ "$run_user" != "root" ]; then
+		chown "${run_user}:${run_user}" "$ENV_FILE" 2>/dev/null || true
+	fi
+
+	# 写入非敏感运行时元数据，供 LuCI 状态面板读取
+	cat > "$META_FILE" << EOF
+{
+  "bind_host": "$(_json_escape "$resolved_host")",
+  "port": ${port},
+  "workspace": "$(_json_escape "$workspace_dir")",
+  "public_url": "$(_json_escape "$public_url")",
+  "tls": $([ -n "$tls_cert" ] && [ -n "$tls_key" ] && echo "true" || echo "false"),
+  "run_user": "$(_json_escape "$run_user")",
+  "started_at": $(date +%s)
+}
+EOF
+	chmod 644 "$META_FILE" 2>/dev/null || true
+
+	procd_open_instance "deepseek-harness"
+	procd_set_param command /usr/libexec/dsh-runner.sh
+	procd_set_param user "$run_user"
+	procd_set_param respawn 3600 10 5
+	procd_set_param limits core="0" nofile="65535 65535"
+	procd_set_param stdout 0
+	procd_set_param stderr 0
+	procd_close_instance
+}
+
+stop_service() {
+	rm -f "$ENV_FILE" 2>/dev/null || true
+}
+
+reload_service() {
+	stop
+	start
+}
+
+service_triggers() {
+	procd_add_reload_trigger "deepseek-harness"
+}
+
+setup() {
+	/usr/bin/dsh-env setup
+}
+
+status_service() {
+	/usr/bin/dsh-env check
+}
+
+launch_url() {
+	/usr/bin/dsh-env launch-url
+}

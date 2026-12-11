@@ -1,0 +1,59 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Syntax check shell scripts
+        run: |
+          for f in \
+            root/etc/init.d/deepseek-harness \
+            root/etc/profile.d/deepseek-harness.sh \
+            root/etc/uci-defaults/99-deepseek-harness \
+            root/usr/bin/dsh-env \
+            root/usr/libexec/*.sh \
+            scripts/build_ipk.sh \
+            scripts/build_run.sh; do
+            sh -n "$f"
+          done
+
+      - name: Syntax check Lua scripts
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1 >/dev/null
+          for f in $(find luasrc -name '*.lua'); do
+            luac5.1 -p "$f"
+          done
+
+      - name: Build .ipk and .run packages
+        run: |
+          python3 scripts/build_dist.py dist
+          ls -lh dist/
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: luci-app-deepseek-harness-packages
+          path: dist/*
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.ipk
+            dist/*.run
+          generate_release_notes: true

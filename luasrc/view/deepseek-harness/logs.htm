@@ -1,0 +1,101 @@
+<%+header%>
+<%
+local csrf_token = (luci.dispatcher.context and luci.dispatcher.context.authtoken) or ""
+local svc_log_api = luci.dispatcher.build_url("admin", "services", "deepseek-harness", "service_log")
+local setup_log_api = luci.dispatcher.build_url("admin", "services", "deepseek-harness", "setup_log")
+local clear_log_api = luci.dispatcher.build_url("admin", "services", "deepseek-harness", "clear_log")
+%>
+
+<style type="text/css">
+.dsh-log-toolbar {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	flex-wrap: wrap;
+	margin-bottom: 12px;
+}
+#dsh-log-viewer {
+	background: #0f172a;
+	color: #e2e8f0;
+	padding: 14px 16px;
+	border-radius: 8px;
+	font-size: 12px;
+	line-height: 1.55;
+	min-height: 360px;
+	max-height: 620px;
+	overflow-y: auto;
+	white-space: pre-wrap;
+	word-break: break-all;
+	border: 1px solid #334155;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+</style>
+
+<h2>DeepSeek Harness 运行日志</h2>
+
+<div class="dsh-log-toolbar">
+	<select id="dsh-log-source" onchange="dshLoadLog()">
+		<option value="service">服务运行日志 (/tmp/deepseek-harness.log)</option>
+		<option value="setup">安装 / 升级日志 (/tmp/dsh-setup.log)</option>
+	</select>
+	<select id="dsh-log-lines" onchange="dshLoadLog()">
+		<option value="100">最近 100 行</option>
+		<option value="200" selected>最近 200 行</option>
+		<option value="500">最近 500 行</option>
+	</select>
+	<label style="display:inline-flex;align-items:center;gap:4px;font-size:13px;">
+		<input type="checkbox" id="dsh-log-auto" checked> 自动刷新 (3s)
+	</label>
+	<button class="btn cbi-button cbi-button-action" type="button" onclick="dshLoadLog()">🔄 立即刷新</button>
+	<button class="btn cbi-button cbi-button-remove" type="button" onclick="dshClearLog()">🧹 清空当前日志</button>
+	<span id="dsh-log-status" style="font-size:12px;opacity:0.75;"></span>
+</div>
+
+<pre id="dsh-log-viewer">加载中...</pre>
+
+<script type="text/javascript">
+//<![CDATA[
+(function() {
+	var csrf = <%=string.format("%q", csrf_token)%>;
+	var svcApi = '<%=svc_log_api%>';
+	var setupApi = '<%=setup_log_api%>';
+	var clearApi = '<%=clear_log_api%>';
+
+	window.dshLoadLog = function() {
+		var src = document.getElementById('dsh-log-source').value;
+		var lines = document.getElementById('dsh-log-lines').value;
+		var viewer = document.getElementById('dsh-log-viewer');
+		var st = document.getElementById('dsh-log-status');
+		var url = (src === 'setup') ? setupApi : (svcApi + '?lines=' + encodeURIComponent(lines));
+
+		(new XHR()).get(url, null, function(x) {
+			try {
+				var d = JSON.parse(x.responseText);
+				var wasBottom = (viewer.scrollHeight - viewer.scrollTop - viewer.clientHeight) < 40;
+				viewer.textContent = (d.log && d.log.length) ? d.log : '(暂无日志输出)';
+				if (wasBottom) viewer.scrollTop = viewer.scrollHeight;
+				st.textContent = '已更新 ' + (new Date()).toLocaleTimeString();
+			} catch (e) {
+				st.textContent = '读取日志失败';
+			}
+		});
+	};
+
+	window.dshClearLog = function() {
+		var src = document.getElementById('dsh-log-source').value;
+		(new XHR()).post(clearApi, { token: csrf, target: src }, function() {
+			window.dshLoadLog();
+		});
+	};
+
+	window.dshLoadLog();
+	setInterval(function() {
+		if (!document.hidden && document.getElementById('dsh-log-auto').checked) {
+			window.dshLoadLog();
+		}
+	}, 3000);
+})();
+//]]>
+</script>
+
+<%+footer%>
