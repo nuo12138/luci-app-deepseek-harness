@@ -1,0 +1,149 @@
+name: Build OpenWrt APK (R4S ARM64)
+
+on:
+  push:
+    tags:
+      - 'apk-v*'
+  workflow_dispatch:
+    inputs:
+      openwrt_version:
+        description: 'OpenWrt 25.12 版本号 (如 25.12.6)'
+        required: true
+        default: '25.12.6'
+        type: string
+      target:
+        description: '目标平台 (R4S 为 rockchip/armv8)'
+        required: true
+        default: 'rockchip/armv8'
+        type: string
+      create_release:
+        description: '是否同时发布到 GitHub Release'
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  build-apk:
+    name: Build .apk with OpenWrt SDK
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Read package version
+        id: pkg
+        run: |
+          VER="$(tr -d '[:space:]' < VERSION)"
+          OWRT_VER="${{ inputs.openwrt_version }}"
+          OWRT_TARGET="${{ inputs.target }}"
+          if [ "${{ github.event_name }}" = "push" ] && [ -n "${GITHUB_REF_NAME}" ]; then
+            TAG_BODY="${GITHUB_REF_NAME#apk-v}"
+            TAG_OWRT="${TAG_BODY#*-}"
+            [ -n "$TAG_OWRT" ] && [ "$TAG_OWRT" != "$TAG_BODY" ] && OWRT_VER="$TAG_OWRT"
+          fi
+          [ -n "$OWRT_VER" ] || OWRT_VER="25.12.6"
+          [ -n "$OWRT_TARGET" ] || OWRT_TARGET="rockchip/armv8"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "openwrt_version=${OWRT_VER}" >> "$GITHUB_OUTPUT"
+          echo "target=${OWRT_TARGET}" >> "$GITHUB_OUTPUT"
+          echo "Package version: ${VER} (OpenWrt ${OWRT_VER}, ${OWRT_TARGET})"
+
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq zstd file gawk gettext libncurses-dev zlib1g-dev python3 rsync unzip
+
+      - name: Download & extract OpenWrt SDK
+        env:
+          OWRT_VER: ${{ steps.pkg.outputs.openwrt_version }}
+          OWRT_TARGET: ${{ steps.pkg.outputs.target }}
+        run: |
+          BASE_URL="https://downloads.openwrt.org/releases/${OWRT_VER}/targets/${OWRT_TARGET}"
+          echo "Fetching SDK list from: ${BASE_URL}/sha256sums"
+          curl -fsSL "${BASE_URL}/sha256sums" -o sha256sums
+
+          SDK_LINE="$(grep 'openwrt-sdk-.*\.tar\.zst$' sha256sums | head -n 1 | tr -d '\r' || true)"
+          if [ -z "${SDK_LINE}" ]; then
+            echo "未找到 OpenWrt ${OWRT_VER} (${OWRT_TARGET}) 的 .tar.zst SDK，请检查版本号或目标平台。"
+            exit 1
+          fi
+
+          SDK_FILE="$(echo "${SDK_LINE}" | awk '{print $2}' | sed 's/^\*//')"
+          echo "Downloading ${SDK_FILE} ..."
+          curl -fL --retry 3 "${BASE_URL}/${SDK_FILE}" -o "${SDK_FILE}"
+
+          echo "${SDK_LINE}" | sha256sum -c -
+
+          mkdir -p sdk
+          tar --zstd -xf "${SDK_FILE}" -C sdk --strip-components=1
+          rm -f "${SDK_FILE}" sha256sums
+
+      - name: Prepare package source in SDK
+        run: |
+          mkdir -p sdk/package/luci-app-deepseek-harness
+          rsync -a \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='sdk' \
+            --exclude='dist' \
+            ./ sdk/package/luci-app-deepseek-harness/
+
+      - name: Compile .apk package
+        run: |
+          export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+          cd sdk
+
+          echo "CONFIG_PACKAGE_luci-app-deepseek-harness=m" >> .config
+          make defconfig
+
+          grep -q '^CONFIG_USE_APK=y' .config || {
+            echo "错误：当前 SDK 未启用 CONFIG_USE_APK=y，无法生成 .apk 包。"
+            exit 1
+          }
+
+          make package/luci-app-deepseek-harness/compile V=s
+
+      - name: Collect build artifacts
+        run: |
+          mkdir -p dist-apk
+          find sdk/bin -type f -name 'luci-app-deepseek-harness*.apk' -exec cp -v {} dist-apk/ \;
+
+          if ! ls dist-apk/*.apk >/dev/null 2>&1; then
+            echo "未找到编译生成的 .apk 文件！"
+            find sdk/bin -maxdepth 5
+            exit 1
+          fi
+
+          (cd dist-apk && sha256sum *.apk > sha256sums.txt)
+          ls -lh dist-apk/
+          cat dist-apk/sha256sums.txt
+
+      - name: Upload .apk artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: luci-app-deepseek-harness-${{ steps.pkg.outputs.version }}-openwrt-${{ steps.pkg.outputs.openwrt_version }}-apk
+          path: dist-apk/
+          retention-days: 30
+
+      - name: Create GitHub Release
+        if: ${{ github.event_name == 'push' || inputs.create_release }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-v${{ steps.pkg.outputs.version }}-${{ steps.pkg.outputs.openwrt_version }}
+          name: luci-app-deepseek-harness v${{ steps.pkg.outputs.version }} (OpenWrt ${{ steps.pkg.outputs.openwrt_version }} APK)
+          files: |
+            dist-apk/*.apk
+            dist-apk/sha256sums.txt
+          body: |
+            使用 OpenWrt `${{ steps.pkg.outputs.openwrt_version }}` (`${{ steps.pkg.outputs.target }}`) SDK 自动编译。
+
+            ### R4S 安装命令（OpenWrt 25.x / apk）
+            ```sh
+            apk update
+            apk add --allow-untrusted /tmp/luci-app-deepseek-harness-*.apk
+            ```
+
+            安装完成后进入 **LuCI → 服务 → DeepSeek Harness** 点击 **「📦 安装运行环境」**（或 SSH 运行 `dsh-env setup`），自动部署到 `/opt/deepseek-harness`。

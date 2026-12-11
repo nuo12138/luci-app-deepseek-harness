@@ -37,6 +37,9 @@ define Package/$(PKG_NAME)/conffiles
 /etc/config/deepseek-harness
 endef
 
+define Build/Compile
+endef
+
 define Package/$(PKG_NAME)/install
 	$(INSTALL_DIR) $(1)/etc/config
 	$(INSTALL_CONF) ./root/etc/config/deepseek-harness $(1)/etc/config/deepseek-harness

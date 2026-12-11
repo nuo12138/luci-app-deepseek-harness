@@ -16,17 +16,22 @@
 |---|---|
 | **CPU 架构** | `aarch64`（ARMv8，如 NanoPi R4S）或 `x86_64`（不支持 32 位 ARM） |
 | **C 库** | `musl`（OpenWrt 标准环境）或 `glibc`，自动检测 |
-| **OpenWrt 版本** | OpenWrt 23.05 / 24.10 / iStoreOS / ImmortalWrt（需支持 `opkg` 与 `luci-compat`） |
+| **OpenWrt 版本** | OpenWrt 23.05 / 24.10 / 25.12 / iStoreOS / ImmortalWrt（支持 `opkg` `.ipk` 与 `apk` `.apk`，需 `luci-compat`） |
 | **磁盘空间** | `/opt` 所在分区建议保留 **≥ 1.5 ~ 2 GB** 可用空间（安装峰值约 1 GB；R4S 请先完成 TF 卡扩容或挂载外置 ext4） |
 | **内存要求** | **R4S 4GB 版**：直接安装运行无压力（推荐 V8 堆上限 `768 ~ 1536 MB`）<br>**R4S 1GB 版**：安装阶段（`npm install`）峰值可达 `450 ~ 850 MB`，**必须先开启 1.5 GB Swap**，运行阶段建议 V8 堆上限设为 `384 ~ 512 MB` |
 
-### 2. 必需的系统依赖包（`opkg`）
+### 2. 必需的系统依赖包（`opkg` / `apk`）
 
-安装 `.ipk` 时 `opkg` 会自动解析以下依赖；精简固件若缺少源或手动安装，请提前执行：
+安装 `.ipk` / `.apk` 时包管理器会自动解析以下依赖；精简固件若需手动补装，请执行：
 
 ```sh
+# OpenWrt 23.05 / 24.10 / iStoreOS (opkg)
 opkg update
 opkg install luci-compat luci-base curl openssl-util tar libstdcpp6
+
+# OpenWrt 25.x (apk)
+apk update
+apk add luci-compat luci-base curl openssl-util tar libstdcpp6
 ```
 
 各依赖用途说明：
@@ -71,7 +76,16 @@ opkg install luci-compat luci-base curl openssl-util tar libstdcpp6
 
 ## 安装方式
 
-### 方式一：`.ipk` 安装（OpenWrt / ImmortalWrt 推荐）
+### 方式一：`.apk` 安装（OpenWrt 25.x / apk 固件推荐）
+
+从 [Releases](https://github.com/nuo12138/luci-app-deepseek-harness/releases) 下载 `luci-app-deepseek-harness-*.apk` 上传到路由器 `/tmp` 目录：
+
+```sh
+apk update
+apk add --allow-untrusted /tmp/luci-app-deepseek-harness-*.apk
+```
+
+### 方式二：`.ipk` 安装（OpenWrt 23.05 / 24.10 / ImmortalWrt 推荐）
 
 从 [Releases](https://github.com/nuo12138/luci-app-deepseek-harness/releases) 下载最新的 `luci-app-deepseek-harness_*_all.ipk` 上传到路由器 `/tmp` 目录：
 
@@ -80,7 +94,7 @@ opkg update
 opkg install /tmp/luci-app-deepseek-harness_1.0.3-1_all.ipk
 ```
 
-### 方式二：`.run` 自解压安装（iStoreOS 推荐）
+### 方式三：`.run` 自解压安装（iStoreOS 推荐）
 
 下载 `luci-app-deepseek-harness_*.run` 上传到 `/tmp` 目录后执行：
 
@@ -88,7 +102,7 @@ opkg install /tmp/luci-app-deepseek-harness_1.0.3-1_all.ipk
 sh /tmp/luci-app-deepseek-harness_1.0.3.run
 ```
 
-### 方式三：集成到 OpenWrt SDK / 固件源码编译
+### 方式四：集成到 OpenWrt SDK / 固件源码编译
 
 ```sh
 git clone https://github.com/nuo12138/luci-app-deepseek-harness.git package/luci-app-deepseek-harness
