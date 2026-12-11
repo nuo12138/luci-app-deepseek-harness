@@ -65,6 +65,7 @@ define Package/$(PKG_NAME)/install
 	$(INSTALL_DATA) ./luasrc/model/cbi/deepseek-harness/settings.lua $(1)/usr/lib/lua/luci/model/cbi/deepseek-harness/settings.lua
 	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/view/deepseek-harness
 	$(INSTALL_DATA) ./luasrc/view/deepseek-harness/status.htm $(1)/usr/lib/lua/luci/view/deepseek-harness/status.htm
+	$(INSTALL_DATA) ./luasrc/view/deepseek-harness/actions.htm $(1)/usr/lib/lua/luci/view/deepseek-harness/actions.htm
 	$(INSTALL_DATA) ./luasrc/view/deepseek-harness/console.htm $(1)/usr/lib/lua/luci/view/deepseek-harness/console.htm
 	$(INSTALL_DATA) ./luasrc/view/deepseek-harness/logs.htm $(1)/usr/lib/lua/luci/view/deepseek-harness/logs.htm
 	$(INSTALL_DIR) $(1)/usr/share/rpcd/acl.d

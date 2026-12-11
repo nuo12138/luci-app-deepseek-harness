@@ -32,6 +32,7 @@ MANIFEST = [
     ("luasrc/model/cbi/deepseek-harness/basic.lua", "usr/lib/lua/luci/model/cbi/deepseek-harness/basic.lua", 0o644),
     ("luasrc/model/cbi/deepseek-harness/settings.lua", "usr/lib/lua/luci/model/cbi/deepseek-harness/settings.lua", 0o644),
     ("luasrc/view/deepseek-harness/status.htm", "usr/lib/lua/luci/view/deepseek-harness/status.htm", 0o644),
+    ("luasrc/view/deepseek-harness/actions.htm", "usr/lib/lua/luci/view/deepseek-harness/actions.htm", 0o644),
     ("luasrc/view/deepseek-harness/console.htm", "usr/lib/lua/luci/view/deepseek-harness/console.htm", 0o644),
     ("luasrc/view/deepseek-harness/logs.htm", "usr/lib/lua/luci/view/deepseek-harness/logs.htm", 0o644),
     ("root/usr/share/rpcd/acl.d/luci-app-deepseek-harness.json", "usr/share/rpcd/acl.d/luci-app-deepseek-harness.json", 0o644),
