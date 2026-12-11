@@ -5,6 +5,9 @@ local dsh_paths = require "deepseek_harness.paths"
 m = Map("deepseek-harness", "服务与模型配置",
 	"配置 DeepSeek Harness 的监听地址、端口、/opt 安装目录、DeepSeek API Key、代理与反向代理选项。保存并应用后将自动重载服务。")
 
+-- 移动端响应式样式修复 (解决 Argon 主题下密码框错位与说明文字溢出)
+m:section(SimpleSection).template = "deepseek-harness/settings_style"
+
 s = m:section(NamedSection, "main", "deepseek_harness", "基本设置")
 s.anonymous = false
 s.addremove = false
