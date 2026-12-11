@@ -9,7 +9,7 @@ m.pageaction = false
 m:section(SimpleSection).template = "deepseek-harness/status"
 
 -- 2. 快捷操作与安装/备份对话框
-s = m:section(SimpleSection, nil, "快捷操作")
+s = m:section(SimpleSection)
 s.template = "cbi/nullsection"
 
 act = s:option(DummyValue, "_actions")
@@ -42,16 +42,42 @@ act.cfgvalue = function(self, section)
 
 	local h = {}
 	h[#h+1] = '<style type="text/css">'
-	h[#h+1] = '.dsh-btn-bar{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0;}'
-	h[#h+1] = '.dsh-modal-bg{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.55);z-index:10000;align-items:center;justify-content:center;padding:16px;}'
-	h[#h+1] = '.dsh-modal{background:#fff;color:#1f2937;border-radius:10px;padding:22px 24px;max-width:560px;width:100%;max-height:88vh;overflow-y:auto;box-shadow:0 12px 36px rgba(0,0,0,0.28);}'
+	h[#h+1] = '#dsh-actions-card{margin:0 0 18px 0;border:1px solid rgba(127,127,127,0.32);border-radius:10px;background:transparent;color:inherit;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.06);}'
+	h[#h+1] = '#dsh-actions-card .dsh-card-head{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:rgba(127,127,127,0.08);border-bottom:1px solid rgba(127,127,127,0.18);}'
+	h[#h+1] = '#dsh-actions-card .dsh-card-head-title{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:inherit;}'
+	h[#h+1] = '#dsh-actions-card .dsh-card-head-sub{font-size:12px;opacity:0.7;}'
+	h[#h+1] = '#dsh-actions-card .dsh-card-body{padding:16px;}'
+	h[#h+1] = '.dsh-action-groups{display:flex;flex-wrap:wrap;align-items:stretch;gap:14px;}'
+	h[#h+1] = '.dsh-group{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid rgba(127,127,127,0.2);border-radius:8px;background:rgba(127,127,127,0.04);}'
+	h[#h+1] = '.dsh-group-grow{flex:1 1 auto;}'
+	h[#h+1] = '.dsh-group-danger{margin-left:auto;border-color:rgba(220,38,38,0.25);background:rgba(220,38,38,0.04);}'
+	h[#h+1] = '.dsh-group-label{font-size:11px;font-weight:600;letter-spacing:0.4px;text-transform:uppercase;opacity:0.65;}'
+	h[#h+1] = '.dsh-btn-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}'
+	h[#h+1] = '.dsh-btn{display:inline-flex !important;align-items:center;justify-content:center;gap:6px;padding:8px 14px !important;height:auto !important;line-height:1.25 !important;font-size:13px !important;font-weight:500 !important;border-radius:7px !important;cursor:pointer;transition:all 0.16s ease;text-decoration:none;white-space:nowrap;box-shadow:none !important;background-image:none !important;}'
+	h[#h+1] = '.dsh-btn svg{width:15px;height:15px;flex-shrink:0;}'
+	h[#h+1] = '.dsh-btn:active{transform:translateY(1px);}'
+	h[#h+1] = '.dsh-btn-primary{background:linear-gradient(135deg,#2563eb,#1d4ed8) !important;color:#fff !important;border:1px solid #1d4ed8 !important;padding:8px 18px !important;font-weight:600 !important;box-shadow:0 2px 8px rgba(37,99,235,0.28) !important;}'
+	h[#h+1] = '.dsh-btn-primary:hover{filter:brightness(1.08);box-shadow:0 4px 12px rgba(37,99,235,0.36) !important;}'
+	h[#h+1] = '.dsh-btn-success{background:rgba(22,163,74,0.12) !important;color:#15803d !important;border:1px solid rgba(22,163,74,0.38) !important;}'
+	h[#h+1] = '.dsh-btn-success:hover{background:#16a34a !important;color:#fff !important;border-color:#16a34a !important;}'
+	h[#h+1] = '.dsh-btn-info{background:rgba(37,99,235,0.10) !important;color:#1d4ed8 !important;border:1px solid rgba(37,99,235,0.34) !important;}'
+	h[#h+1] = '.dsh-btn-info:hover{background:#2563eb !important;color:#fff !important;border-color:#2563eb !important;}'
+	h[#h+1] = '.dsh-btn-warn{background:rgba(217,119,6,0.12) !important;color:#b45309 !important;border:1px solid rgba(217,119,6,0.36) !important;}'
+	h[#h+1] = '.dsh-btn-warn:hover{background:#d97706 !important;color:#fff !important;border-color:#d97706 !important;}'
+	h[#h+1] = '.dsh-btn-neutral{background:rgba(127,127,127,0.10) !important;color:inherit !important;border:1px solid rgba(127,127,127,0.32) !important;}'
+	h[#h+1] = '.dsh-btn-neutral:hover{background:rgba(127,127,127,0.20) !important;border-color:rgba(127,127,127,0.5) !important;}'
+	h[#h+1] = '.dsh-btn-danger{background:rgba(220,38,38,0.10) !important;color:#dc2626 !important;border:1px solid rgba(220,38,38,0.38) !important;}'
+	h[#h+1] = '.dsh-btn-danger:hover{background:#dc2626 !important;color:#fff !important;border-color:#dc2626 !important;}'
+	h[#h+1] = '@media (max-width:768px){.dsh-group{flex:1 1 100%;margin-left:0;}.dsh-btn{flex:1 1 auto;}}'
+	h[#h+1] = '.dsh-modal-bg{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(15,23,42,0.55);backdrop-filter:blur(2px);z-index:10000;align-items:center;justify-content:center;padding:16px;}'
+	h[#h+1] = '.dsh-modal{background:#fff;color:#1f2937;border-radius:12px;padding:22px 24px;max-width:560px;width:100%;max-height:88vh;overflow-y:auto;box-shadow:0 16px 40px rgba(0,0,0,0.28);}'
 	h[#h+1] = '.dsh-modal h3{margin:0 0 14px 0;font-size:16px;color:#111827;}'
 	h[#h+1] = '.dsh-field{margin-bottom:12px;}'
 	h[#h+1] = '.dsh-field label{display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:4px;}'
 	h[#h+1] = '.dsh-field input,.dsh-field select{width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:13px;color:#111827;background:#fff;}'
 	h[#h+1] = '.dsh-tip{font-size:12px;color:#4b5563;margin-top:4px;line-height:1.5;}'
 	h[#h+1] = '.dsh-log-box{background:#0f172a;color:#cbd5e1;padding:14px 16px;border-radius:8px;font-size:12px;line-height:1.55;max-height:380px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;border:1px solid #334155;margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}'
-	h[#h+1] = '.dsh-msg{margin-top:10px;padding:10px 14px;border-radius:6px;font-size:13px;display:none;}'
+	h[#h+1] = '.dsh-msg{margin-top:12px;padding:10px 14px;border-radius:8px;font-size:13px;display:none;}'
 	h[#h+1] = '.dsh-msg-ok{background:#dcfce7;color:#166534;border:1px solid #86efac;}'
 	h[#h+1] = '.dsh-msg-err{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;}'
 	h[#h+1] = '.dsh-msg-info{background:#dbeafe;color:#1e40af;border:1px solid #93c5fd;}'
@@ -59,18 +85,57 @@ act.cfgvalue = function(self, section)
 	h[#h+1] = '.dsh-bk-table th,.dsh-bk-table td{padding:6px 8px;border-bottom:1px solid #e5e7eb;text-align:left;}'
 	h[#h+1] = '</style>'
 
-	-- 按钮栏
-	h[#h+1] = '<div class="dsh-btn-bar">'
-	h[#h+1] = '<button class="btn cbi-button cbi-button-apply" type="button" id="btn-dsh-setup" onclick="dshOpenSetupModal()">📦 安装运行环境</button>'
-	h[#h+1] = '<button class="btn cbi-button cbi-button-positive" type="button" id="btn-dsh-webui" onclick="dshOpenWebUI()">🚀 打开 Web UI</button>'
-	h[#h+1] = '<button class="btn cbi-button cbi-button-action" type="button" onclick="dshServiceCtl(\'start\')">▶️ 启动服务</button>'
-	h[#h+1] = '<button class="btn cbi-button cbi-button-action" type="button" onclick="dshServiceCtl(\'restart\')">🔄 重启服务</button>'
-	h[#h+1] = '<button class="btn cbi-button cbi-button-action" type="button" onclick="dshServiceCtl(\'stop\')">⏹️ 停止服务</button>'
-	h[#h+1] = '<button class="btn cbi-button cbi-button-action" type="button" id="btn-dsh-update" onclick="dshCheckUpdate()">🔍 检测升级</button>'
-	h[#h+1] = '<button class="btn cbi-button cbi-button-action" type="button" onclick="dshOpenBackupModal()">💾 备份 / 恢复</button>'
-	h[#h+1] = '<button class="btn cbi-button cbi-button-remove" type="button" onclick="dshUninstall()">🗑️ 卸载环境</button>'
-	h[#h+1] = '</div>'
+	-- 快捷操作卡片 (按主入口 / 服务控制 / 环境维护 / 危险操作 分组，视觉层次清晰)
+	local ico_open  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>'
+	local ico_play  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>'
+	local ico_re    = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>'
+	local ico_stop  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>'
+	local ico_pkg   = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>'
+	local ico_upd   = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>'
+	local ico_bk    = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>'
+	local ico_trash = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>'
 
+	h[#h+1] = '<div id="dsh-actions-card">'
+	h[#h+1] = '<div class="dsh-card-head">'
+	h[#h+1] = '<span class="dsh-card-head-title">⚡ 快捷操作</span>'
+	h[#h+1] = '<span class="dsh-card-head-sub">常用入口 · 服务控制 · 环境维护</span>'
+	h[#h+1] = '</div>'
+	h[#h+1] = '<div class="dsh-card-body">'
+	h[#h+1] = '<div class="dsh-action-groups">'
+
+	-- 组 1: 控制台主入口
+	h[#h+1] = '<div class="dsh-group">'
+	h[#h+1] = '<div class="dsh-group-label">控制台</div>'
+	h[#h+1] = '<div class="dsh-btn-row">'
+	h[#h+1] = '<button class="dsh-btn dsh-btn-primary" type="button" id="btn-dsh-webui" onclick="dshOpenWebUI()">' .. ico_open .. '<span>打开 Web UI</span></button>'
+	h[#h+1] = '</div></div>'
+
+	-- 组 2: 服务控制
+	h[#h+1] = '<div class="dsh-group">'
+	h[#h+1] = '<div class="dsh-group-label">服务控制</div>'
+	h[#h+1] = '<div class="dsh-btn-row">'
+	h[#h+1] = '<button class="dsh-btn dsh-btn-success" type="button" onclick="dshServiceCtl(\'start\')">' .. ico_play .. '<span>启动</span></button>'
+	h[#h+1] = '<button class="dsh-btn dsh-btn-info" type="button" onclick="dshServiceCtl(\'restart\')">' .. ico_re .. '<span>重启</span></button>'
+	h[#h+1] = '<button class="dsh-btn dsh-btn-warn" type="button" onclick="dshServiceCtl(\'stop\')">' .. ico_stop .. '<span>停止</span></button>'
+	h[#h+1] = '</div></div>'
+
+	-- 组 3: 环境与数据维护
+	h[#h+1] = '<div class="dsh-group dsh-group-grow">'
+	h[#h+1] = '<div class="dsh-group-label">环境与备份</div>'
+	h[#h+1] = '<div class="dsh-btn-row">'
+	h[#h+1] = '<button class="dsh-btn dsh-btn-neutral" type="button" id="btn-dsh-setup" onclick="dshOpenSetupModal()">' .. ico_pkg .. '<span>安装 / 重装环境</span></button>'
+	h[#h+1] = '<button class="dsh-btn dsh-btn-neutral" type="button" id="btn-dsh-update" onclick="dshCheckUpdate()">' .. ico_upd .. '<span>检测升级</span></button>'
+	h[#h+1] = '<button class="dsh-btn dsh-btn-neutral" type="button" onclick="dshOpenBackupModal()">' .. ico_bk .. '<span>备份 / 恢复</span></button>'
+	h[#h+1] = '</div></div>'
+
+	-- 组 4: 危险操作 (右侧隔离)
+	h[#h+1] = '<div class="dsh-group dsh-group-danger">'
+	h[#h+1] = '<div class="dsh-group-label" style="color:#dc2626;opacity:0.85;">危险区</div>'
+	h[#h+1] = '<div class="dsh-btn-row">'
+	h[#h+1] = '<button class="dsh-btn dsh-btn-danger" type="button" onclick="dshUninstall()">' .. ico_trash .. '<span>卸载环境</span></button>'
+	h[#h+1] = '</div></div>'
+
+	h[#h+1] = '</div>' -- .dsh-action-groups
 	h[#h+1] = '<div id="dsh-action-msg" class="dsh-msg"></div>'
 	h[#h+1] = '<div id="dsh-update-box" style="margin-top:10px;display:none;"></div>'
 
@@ -82,6 +147,8 @@ act.cfgvalue = function(self, section)
 	h[#h+1] = '</div>'
 	h[#h+1] = '<pre id="dsh-setup-log" class="dsh-log-box"></pre>'
 	h[#h+1] = '</div>'
+
+	h[#h+1] = '</div></div>' -- .dsh-card-body & #dsh-actions-card
 
 	-- 安装运行环境对话框
 	h[#h+1] = '<div id="dsh-setup-modal" class="dsh-modal-bg"><div class="dsh-modal">'

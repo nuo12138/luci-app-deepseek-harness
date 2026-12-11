@@ -91,7 +91,7 @@ apk add --allow-untrusted /tmp/luci-app-deepseek-harness-*.apk
 
 ```sh
 opkg update
-opkg install /tmp/luci-app-deepseek-harness_1.0.5-1_all.ipk
+opkg install /tmp/luci-app-deepseek-harness_1.0.6-1_all.ipk
 ```
 
 ### 方式三：`.run` 自解压安装（iStoreOS 推荐）
@@ -99,7 +99,7 @@ opkg install /tmp/luci-app-deepseek-harness_1.0.5-1_all.ipk
 下载 `luci-app-deepseek-harness_*.run` 上传到 `/tmp` 目录后执行：
 
 ```sh
-sh /tmp/luci-app-deepseek-harness_1.0.5.run
+sh /tmp/luci-app-deepseek-harness_1.0.6.run
 ```
 
 ### 方式四：集成到 OpenWrt SDK / 固件源码编译
