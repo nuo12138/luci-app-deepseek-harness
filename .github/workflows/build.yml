@@ -40,20 +40,39 @@ jobs:
 
       - name: Build .ipk and .run packages
         run: |
-          python3 scripts/build_dist.py dist
-          ls -lh dist/
+          rm -rf dist-ci
+          python3 scripts/build_dist.py dist-ci
+          (cd dist-ci && sha256sum *.ipk *.run > sha256sums.txt)
+          ls -lh dist-ci/
+          cat dist-ci/sha256sums.txt
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: luci-app-deepseek-harness-packages
-          path: dist/*
+          path: dist-ci/*
 
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/*.ipk
-            dist/*.run
+            dist-ci/*.ipk
+            dist-ci/*.run
+            dist-ci/sha256sums.txt
           generate_release_notes: true
+          body: |
+            ### R4S 安装命令
+
+            **OpenWrt 23.05 / 24.10 / ImmortalWrt (`.ipk`)**：
+            ```sh
+            opkg update
+            opkg install /tmp/luci-app-deepseek-harness_*_all.ipk
+            ```
+
+            **iStoreOS (`.run`)**：
+            ```sh
+            sh /tmp/luci-app-deepseek-harness_*.run
+            ```
+
+            > OpenWrt 25.x (`apk`) 用户请下载同版本的 `apk-v*` Release。
