@@ -163,10 +163,7 @@ DeepSeek Harness 要求先选定工作区才会激活会话输入框和模型下
 ### 4. 重启服务后原浏览器提示重新登录？
 `dsh web` 每次重启进程都会生成全新的一次性启动 Token，回到 **LuCI → 服务 → DeepSeek Harness** 点击 **「打开 Web UI」** 即可自动使用新 Token 登录。
 
-### 5. 日志会损耗 TF 卡寿命吗？
-不会。服务运行日志（`/tmp/deepseek-harness.log`）与安装日志（`/tmp/dsh-setup.log`）均写入 OpenWrt 内存盘（`/tmp` tmpfs），重启自动清空；只有会话记录、已装插件与配置持久化保存在 `/opt/deepseek-harness/data/.dsh/`。
-
-### 6. 刷新网页回到首页 / 为什么自称 `lead` / 如何省 Token？
+### 5. 刷新网页回到首页 / 为什么自称 `lead` / 如何省 Token？
 - **刷新回到首页**：上游前端将页面与面板状态保存在内存中（URL 保持根路径 `/`），刷新后回到初始页属正常行为，历史会话在左侧边栏点击即可恢复。
 - **自称 `lead`**：DeepSeek Harness 多智能体架构中，主会话 Agent 的默认内部代号为 `lead`（Team Lead）。如需自定义人设可在 `/opt/deepseek-harness/data/.dsh/AGENTS.md` 或工作区编写 `AGENTS.md`。
 - **节省 Token**：日常对话可在左上角切换为 **「极简模式」**、按需降低思考力度，长对话使用 `/compact` 压缩历史（系统提示词与工具前缀会自动命中 DeepSeek KV 缓存）。
