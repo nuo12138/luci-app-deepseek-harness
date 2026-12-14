@@ -13,7 +13,7 @@ EXTRA_HELP="	setup           下载 Node.js (musl) 并安装 DeepSeek Harness �
 [ -r /usr/libexec/dsh-paths.sh ] && . /usr/libexec/dsh-paths.sh
 [ -r /usr/libexec/dsh-node.sh ] && . /usr/libexec/dsh-node.sh
 
-DSH_NODE_MIN_VERSION="24.9.0"
+DSH_NODE_MIN_VERSION="24.22.3"
 RUN_DIR="/var/run/deepseek-harness"
 ENV_FILE="${RUN_DIR}/runtime.env"
 META_FILE="${RUN_DIR}/runtime.json"

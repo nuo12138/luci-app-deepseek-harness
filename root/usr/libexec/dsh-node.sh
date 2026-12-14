@@ -38,7 +38,7 @@ dsh_node_version_ge() {
 
 dsh_assert_node_min_version() {
 	local node_bin="$1"
-	local required="${2:-24.9.0}"
+	local required="${2:-24.22.3}"
 	local current
 
 	current=$(dsh_read_node_version "$node_bin") || {
