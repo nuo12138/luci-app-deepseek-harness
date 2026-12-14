@@ -13,7 +13,7 @@
 set -e
 
 NODE_VERSION_DEFAULT="24.22.3"
-DSH_NODE_MIN_VERSION="24.9.0"
+DSH_NODE_MIN_VERSION="24.22.3"
 
 _script_dir="$(CDPATH= cd -- "$(dirname "$0")" 2>/dev/null && pwd || echo "")"
 if [ -r /usr/libexec/dsh-paths.sh ]; then

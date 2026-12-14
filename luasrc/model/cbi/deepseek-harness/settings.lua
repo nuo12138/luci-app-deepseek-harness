@@ -111,7 +111,7 @@ o.default = "latest"
 o = s4:option(Value, "pin_version", "锁定版本（可选）", "留空跟随发布通道，填写如 0.2.2-rc.5 则锁定安装。")
 o.placeholder = "留空自动跟随通道"
 
-o = s4:option(Value, "node_version", "Node.js 版本", "DeepSeek Harness 要求 Node.js >= 24.9.0。")
+o = s4:option(Value, "node_version", "Node.js 版本", "DeepSeek Harness 0.3.0+ 要求 Node.js >= 24.22.3。")
 o.default = "24.22.3"
 o.placeholder = "24.22.3"
 
