@@ -494,7 +494,7 @@ do_upgrade() {
 	probe_space_and_writable
 	ensure_dsh_user
 	local was_running=0
-	if pgrep -f "@deepseek-ai/dsh/lib/bin.js" >/dev/null 2>&1; then
+	if pgrep -f "@deepseek-ai/[d]sh/lib/bin.js" >/dev/null 2>&1; then
 		was_running=1
 	fi
 	install_node
@@ -536,8 +536,8 @@ do_check() {
 	echo "Node.js:    ${node_ver:+v$node_ver}${node_ver:-未安装} (${DSH_NODE_BIN})"
 	echo "DSH 版本:   ${dsh_ver:+v$dsh_ver}${dsh_ver:-未安装}"
 	echo "原生模块:   ${addon_dir:+$(basename "$addon_dir")}${addon_dir:-未检测到}"
-	if pgrep -f "@deepseek-ai/dsh/lib/bin.js" >/dev/null 2>&1; then
-		echo "服务状态:   运行中 (PID: $(pgrep -f "@deepseek-ai/dsh/lib/bin.js" | head -n 1))"
+	if pgrep -f "@deepseek-ai/[d]sh/lib/bin.js" >/dev/null 2>&1; then
+		echo "服务状态:   运行中 (PID: $(pgrep -f "@deepseek-ai/[d]sh/lib/bin.js" | head -n 1))"
 	else
 		echo "服务状态:   未运行"
 	fi

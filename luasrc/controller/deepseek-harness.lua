@@ -38,9 +38,26 @@ local function find_dsh_entry(p)
 end
 
 local function get_dsh_pid()
-	local out = sys.exec("pgrep -f '@deepseek-ai/dsh/lib/bin.js' 2>/dev/null | head -n 1")
-	local pid = (out or ""):match("^(%d+)")
-	return pid
+	-- 直接遍历 /proc/<pid>/cmdline，只匹配真实运行的 node 进程，避免 pgrep -f 误匹配自身 sh -c 子进程
+	local entries = fs.dir("/proc")
+	if entries then
+		for name in entries do
+			if name:match("^%d+$") then
+				local cmdline = read_file("/proc/" .. name .. "/cmdline")
+				if cmdline and cmdline:find("@deepseek-ai/dsh/lib/bin.js", 1, true) then
+					local argv0 = cmdline:match("^([^%z]+)") or ""
+					if argv0:match("node$") then
+						local stat = read_file("/proc/" .. name .. "/stat") or ""
+						local state = stat:match("%)%s+(%S)")
+						if state ~= "Z" then
+							return name
+						end
+					end
+				end
+			end
+		end
+	end
+	return nil
 end
 
 local function check_port_listening(port)
@@ -254,6 +271,11 @@ function action_service_ctl()
 		return
 	elseif action == "stop" then
 		sys.exec("/etc/init.d/deepseek-harness stop >/dev/null 2>&1")
+		-- 等待 node 进程响应 SIGTERM 优雅退出（最多约 3 秒），避免状态短暂误显为初始化中
+		for _ = 1, 10 do
+			if not get_dsh_pid() then break end
+			sys.exec("usleep 300000 2>/dev/null || sleep 1")
+		end
 		http.prepare_content("application/json")
 		http.write_json({ status = "ok", message = "已停止 DeepSeek Harness 服务" })
 		return
