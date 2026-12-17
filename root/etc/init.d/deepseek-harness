@@ -103,6 +103,52 @@ _fix_koffi_musl() {
 	done
 }
 
+_list_dsh_pids() {
+	local p cmd argv0
+	for p in /proc/[0-9]*; do
+		[ -r "${p}/cmdline" ] || continue
+		cmd=$(tr '\000' ' ' < "${p}/cmdline" 2>/dev/null || true)
+		case "$cmd" in
+			*"@deepseek-ai/dsh/lib/bin.js"*)
+				argv0="${cmd%% *}"
+				case "$argv0" in
+					*/node|node)
+						printf '%s\n' "${p#/proc/}"
+						;;
+				esac
+				;;
+		esac
+	done
+}
+
+_terminate_dsh_pids() {
+	local pids pid i alive
+	pids="$(_list_dsh_pids)"
+	[ -n "$pids" ] || return 0
+
+	# 第一阶段: 发送 SIGTERM，等待最多 5 秒让 dsh 优雅落盘并释放插件
+	for pid in $pids; do
+		kill -TERM "$pid" 2>/dev/null || true
+	done
+	i=0
+	while [ "$i" -lt 20 ]; do
+		alive="$(_list_dsh_pids)"
+		[ -n "$alive" ] || return 0
+		usleep 250000 2>/dev/null || sleep 1
+		i=$((i + 1))
+	done
+
+	# 第二阶段: 若仍有残留/孤儿进程未退出 (如 IM 长轮询阻塞或脱离 procd 托管)，强制 SIGKILL
+	alive="$(_list_dsh_pids)"
+	if [ -n "$alive" ]; then
+		logger -t deepseek-harness "进程未在 5 秒内响应 SIGTERM，强制终止残留 PID: $alive"
+		for pid in $alive; do
+			kill -KILL "$pid" 2>/dev/null || true
+		done
+		usleep 300000 2>/dev/null || sleep 1
+	fi
+}
+
 start_service() {
 	local enabled bind_mode bind_host port workspace_dir api_key
 	local http_proxy https_proxy no_proxy public_url trusted_hosts
@@ -226,6 +272,9 @@ start_service() {
 		chown "${run_user}:${run_user}" "$ENV_FILE" 2>/dev/null || true
 	fi
 
+	# 启动前清理可能残留的脱离 procd 托管的孤儿进程，避免端口占用或双实例并存
+	_terminate_dsh_pids
+
 	# 写入非敏感运行时元数据，供 LuCI 状态面板读取
 	cat > "$META_FILE" << EOF
 {
@@ -244,6 +293,7 @@ EOF
 	procd_set_param command /usr/libexec/dsh-runner.sh
 	procd_set_param user "$run_user"
 	procd_set_param respawn 3600 10 5
+	procd_set_param term_timeout 10
 	procd_set_param limits core="0" nofile="65535 65535"
 	procd_set_param stdout 0
 	procd_set_param stderr 0
@@ -251,6 +301,7 @@ EOF
 }
 
 stop_service() {
+	_terminate_dsh_pids
 	rm -f "$ENV_FILE" 2>/dev/null || true
 }
 

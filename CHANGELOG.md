@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.13] - 2026-12-17
+
+### 修复
+- 修复升级或重启后可能残留脱离 `procd` 托管的孤儿 `node` 进程、导致点击「停止」无法停掉服务的问题。
+- 在 `stop_service()` 与 `start_service()` 中增加安全的 `/proc` 进程清理（先发 `SIGTERM` 等待最多 5 秒优雅退出，超时兜底 `SIGKILL`），并设置 `procd_set_param term_timeout 10`。
+
 ## [1.0.12] - 2026-12-17
 
 ### UI 优化
