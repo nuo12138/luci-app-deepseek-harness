@@ -404,6 +404,11 @@ var dshUrls = {
 };
 
 var _dshPollTimer = null;
+var _dshPendingCtl = null;
+var _dshPendingPrevPid = '';
+var _dshPendingSince = 0;
+var _dshLastStatus = null;
+var _dshMsgHideTimer = null;
 
 function dshEsc(s) {
 	return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
@@ -411,12 +416,22 @@ function dshEsc(s) {
 	});
 }
 
-function dshShowMsg(elId, type, text) {
+function dshShowMsg(elId, type, text, autoHideMs) {
 	var el = document.getElementById(elId);
 	if (!el) return;
+	if (elId === 'dsh-action-msg' && _dshMsgHideTimer) {
+		clearTimeout(_dshMsgHideTimer);
+		_dshMsgHideTimer = null;
+	}
 	el.className = 'dsh-msg dsh-msg-' + type;
 	el.textContent = text;
 	el.style.display = 'block';
+	if (elId === 'dsh-action-msg' && autoHideMs && autoHideMs > 0) {
+		_dshMsgHideTimer = setTimeout(function() {
+			el.style.display = 'none';
+			_dshMsgHideTimer = null;
+		}, autoHideMs);
+	}
 }
 
 function dshPost(url, params, cb) {
@@ -432,13 +447,27 @@ function dshPost(url, params, cb) {
 }
 
 function dshServiceCtl(action) {
-	dshShowMsg('dsh-action-msg', 'info', '正在执行操作: ' + action + ' ...');
+	var labels = { start: '正在启动 DeepSeek Harness 服务...', restart: '正在重启 DeepSeek Harness 服务...', stop: '正在停止 DeepSeek Harness 服务...' };
+	_dshPendingCtl = null;
+	_dshPendingPrevPid = (_dshLastStatus && _dshLastStatus.pid) ? String(_dshLastStatus.pid) : '';
+	_dshPendingSince = Date.now();
+	dshShowMsg('dsh-action-msg', 'info', labels[action] || ('正在执行操作: ' + action + ' ...'));
 	dshPost(dshUrls.ctl, { action: action }, function(err, r) {
 		if (err || !r || r.status !== 'ok') {
+			_dshPendingCtl = null;
 			dshShowMsg('dsh-action-msg', 'err', err || (r && r.message) || '操作失败');
+			return;
+		}
+		if (action === 'start' || action === 'restart') {
+			_dshPendingCtl = action;
+			dshShowMsg('dsh-action-msg', 'info', '⏳ ' + (r.message || labels[action]) + '（等待服务就绪）');
+			if (window.dshRefreshStatus) {
+				setTimeout(window.dshRefreshStatus, 1500);
+				setTimeout(window.dshRefreshStatus, 3500);
+			}
 		} else {
-			dshShowMsg('dsh-action-msg', 'ok', r.message || '操作成功');
-			if (window.dshRefreshStatus) setTimeout(window.dshRefreshStatus, 1200);
+			dshShowMsg('dsh-action-msg', 'ok', '✅ ' + (r.message || '操作成功'), 6000);
+			if (window.dshRefreshStatus) setTimeout(window.dshRefreshStatus, 600);
 		}
 	});
 }
@@ -716,8 +745,23 @@ function dshUploadBackup() {
 }
 
 window.dshOnStatusUpdate = function(d) {
+	_dshLastStatus = d;
 	if (d && d.setup_running && !_dshPollTimer) {
 		dshPollSetupLog('📋 后台安装 / 升级正在进行');
+	}
+	if (_dshPendingCtl === 'start' && d && d.running) {
+		_dshPendingCtl = null;
+		dshShowMsg('dsh-action-msg', 'ok', '✅ DeepSeek Harness 服务已启动', 6000);
+	} else if (_dshPendingCtl === 'restart' && d && d.running) {
+		var pidChanged = (!_dshPendingPrevPid || String(d.pid || '') !== _dshPendingPrevPid);
+		var elapsed = Date.now() - _dshPendingSince;
+		if (pidChanged || elapsed > 6000) {
+			_dshPendingCtl = null;
+			dshShowMsg('dsh-action-msg', 'ok', '✅ DeepSeek Harness 服务已重启完成', 6000);
+		}
+	} else if (_dshPendingCtl && (Date.now() - _dshPendingSince) > 60000) {
+		_dshPendingCtl = null;
+		dshShowMsg('dsh-action-msg', 'err', '服务启动超时，请查看「运行日志」排查原因。');
 	}
 };
 //]]>
