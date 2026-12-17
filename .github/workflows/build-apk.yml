@@ -49,6 +49,13 @@ jobs:
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
           echo "openwrt_version=${OWRT_VER}" >> "$GITHUB_OUTPUT"
           echo "target=${OWRT_TARGET}" >> "$GITHUB_OUTPUT"
+          NOTES="$(awk -v v="$VER" '$0 ~ "^## \\[" v "\\]" {found=1; next} /^## \[/{if(found) exit} found{print}' CHANGELOG.md 2>/dev/null || true)"
+          [ -n "$NOTES" ] || NOTES="详见提交记录。"
+          {
+            echo "changelog<<CHANGELOG_EOF"
+            echo "${NOTES}"
+            echo "CHANGELOG_EOF"
+          } >> "$GITHUB_OUTPUT"
           echo "Package version: ${VER} (OpenWrt ${OWRT_VER}, ${OWRT_TARGET})"
 
       - name: Install host dependencies
@@ -138,6 +145,12 @@ jobs:
             dist-apk/*.apk
             dist-apk/sha256sums.txt
           body: |
+            ### 更新日志
+
+            ${{ steps.pkg.outputs.changelog }}
+
+            ---
+
             使用 OpenWrt `${{ steps.pkg.outputs.openwrt_version }}` (`${{ steps.pkg.outputs.target }}`) SDK 自动编译。
 
             ### R4S 安装命令（OpenWrt 25.x / apk）
@@ -146,4 +159,4 @@ jobs:
             apk add --allow-untrusted /tmp/luci-app-deepseek-harness-*.apk
             ```
 
-            安装完成后进入 **LuCI → 服务 → DeepSeek Harness** 点击 **「📦 安装运行环境」**（或 SSH 运行 `dsh-env setup`），自动部署到 `/opt/deepseek-harness`。
+            安装完成后进入 **LuCI → 服务 → DeepSeek Harness** 点击 **「安装 / 重装环境」**（或 SSH 运行 `dsh-env setup`），自动部署到 `/opt/deepseek-harness`。
